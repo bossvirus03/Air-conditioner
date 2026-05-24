@@ -1,0 +1,9 @@
+api:
+  listen: ":1984"
+
+rtsp:
+  listen: ":8554"
+
+streams:
+  hnaa401:
+    - http://192.168.0.100:81/stream

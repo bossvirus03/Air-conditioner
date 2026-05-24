@@ -1,0 +1,9 @@
+tunnel: 6dcfad2a-6a4e-45b7-8e0a-9bccb3f0d654
+
+credentials-file: C:\Users\MaiLinh\.cloudflared\6dcfad2a-6a4e-45b7-8e0a-9bccb3f0d654.json
+
+ingress:
+  - hostname: cam.stream-camera-iot.site
+    service: http://localhost:1984
+
+  - service: http_status:404

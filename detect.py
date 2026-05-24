@@ -8,11 +8,11 @@ from ultralytics import YOLO
 # CONFIG
 # ====================================
 
-STREAM_URL = "http://192.168.0.105:81/stream"
+STREAM_URL = "rtsp://localhost:8554/hnaa401"
 
-API_URL = "http://192.168.0.102:3000"
+API_URL = "http://localhost:3000/ai/detect"
 
-ROOM_ID = "574d1993-3443-47c5-abd4-9bf7fb873df4"
+ROOM_ID = "97084944-7d6b-4d04-8bf4-4d0eeadc63b8"
 
 DETECT_INTERVAL = 3
 
@@ -33,7 +33,8 @@ model = YOLO(
 def create_camera():
 
     cap = cv2.VideoCapture(
-        STREAM_URL
+        STREAM_URL,
+        cv2.CAP_FFMPEG
     )
 
     cap.set(
@@ -185,7 +186,7 @@ while True:
 
                 response = requests.post(
 
-                    f"{API_URL}/ai/detect",
+                    API_URL,
 
                     json=payload,
 
@@ -197,9 +198,17 @@ while True:
                     response.status_code
                 )
 
-                print(
-                    response.text
-                )
+                try:
+
+                    print(
+                        response.json()
+                    )
+
+                except:
+
+                    print(
+                        response.text
+                    )
 
             except Exception as e:
 

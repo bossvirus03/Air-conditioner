@@ -10,6 +10,8 @@
 
 #include <IRsend.h>
 
+#include <DHT.h>
+
 // ====================================
 // WIFI
 // ====================================
@@ -36,7 +38,7 @@ const char* mqtt_password = "Admin123";
 // ====================================
 
 String ROOM_ID =
-"574d1993-3443-47c5-abd4-9bf7fb873df4";
+"97084944-7d6b-4d04-8bf4-4d0eeadc63b8";
 
 // ====================================
 // MQTT CLIENT
@@ -57,27 +59,28 @@ const uint16_t IR_PIN = 4;
 IRsend irsend(IR_PIN);
 
 // ====================================
-// COOLIX CODES
+// DHT22
 // ====================================
 
-uint32_t AC_OFF  = 0xB27BE0;
+#define DHT_PIN 27
 
-uint32_t TEMP_24 = 0xB2BF40;
-uint32_t TEMP_25 = 0xB2BFC0;
-uint32_t TEMP_26 = 0xB2BFD0;
-uint32_t TEMP_27 = 0xB2BF90;
-uint32_t TEMP_28 = 0xB2BF80;
+#define DHT_TYPE DHT22
 
-// ====================================
-// LAST STATE
-// ====================================
+DHT dht(
+    DHT_PIN,
+    DHT_TYPE
+);
 
-String lastStatus = "";
-
-int lastTemp = -1;
+float roomTemperature = 0;
 
 // ====================================
-// WIFI
+// LAST COMMAND
+// ====================================
+
+String lastButtonName = "";
+
+// ====================================
+// WIFI CONNECT
 // ====================================
 
 void connectWifi() {
@@ -115,20 +118,110 @@ void connectWifi() {
 }
 
 // ====================================
+// READ TEMPERATURE
+// ====================================
+
+float readTemperature() {
+
+    float temperature =
+        dht.readTemperature();
+
+    if (
+        isnan(temperature)
+    ) {
+
+        Serial.println(
+            "FAILED TO READ DHT22"
+        );
+
+        return -1;
+    }
+
+    Serial.print(
+        "ROOM TEMP => "
+    );
+
+    Serial.println(
+        temperature
+    );
+
+    return temperature;
+}
+
+// ====================================
 // SEND IR
 // ====================================
 
-void sendAC(
+void sendIR(
+
+    String irName,
+
     uint32_t code
 ) {
 
-    irsend.sendCOOLIX(
-        code,
-        24
+    if (
+        irName == "COOLIX"
+    ) {
+
+        irsend.sendCOOLIX(
+            code,
+            24
+        );
+    }
+
+    else if (
+        irName == "NEC"
+    ) {
+
+        irsend.sendNEC(
+            code,
+            32
+        );
+    }
+
+    else if (
+        irName == "SAMSUNG"
+    ) {
+
+        irsend.sendSAMSUNG(
+            code,
+            32
+        );
+    }
+
+    else if (
+        irName == "SONY"
+    ) {
+
+        irsend.sendSony(
+            code,
+            12
+        );
+    }
+
+    else {
+
+        Serial.println(
+            "UNSUPPORTED IR PROTOCOL"
+        );
+
+        Serial.println(
+            irName
+        );
+
+        return;
+    }
+
+    Serial.print(
+        "IR SENT => "
+    );
+
+    Serial.println(
+        irName
     );
 
     Serial.print(
-        "IR SENT: "
+        "CODE => 0x"
     );
 
     Serial.println(
@@ -143,20 +236,43 @@ void sendAC(
 
 void processCommand(
 
-    String status,
+    String buttonName,
 
-    int temp
+    String irCode,
+
+    String irName
 ) {
 
-    // ================================
-    // ANTI SPAM
-    // ================================
+    roomTemperature =
+        readTemperature();
+
+    if (
+        roomTemperature == -1
+    ) {
+
+        return;
+    }
 
     if (
 
-        status == lastStatus &&
+        buttonName != "POWER_OFF" &&
 
-        temp == lastTemp
+        roomTemperature < 25
+    ) {
+
+        Serial.println(
+            "ROOM ALREADY COOL"
+        );
+
+        Serial.println(
+            "SKIP TURN ON AC"
+        );
+
+        return;
+    }
+
+    if (
+        buttonName == lastButtonName
     ) {
 
         Serial.println(
@@ -166,89 +282,54 @@ void processCommand(
         return;
     }
 
-    lastStatus = status;
+    lastButtonName =
+        buttonName;
 
-    lastTemp = temp;
+    uint32_t code =
 
-    // ================================
-    // OFF
-    // ================================
+        strtoul(
 
-    if (status == "OFF") {
+            irCode.c_str(),
 
-        Serial.println(
-            "TURN OFF"
+            NULL,
+
+            16
         );
 
-        sendAC(
-            AC_OFF
-        );
+    Serial.println("");
 
-        return;
-    }
-
-    // ================================
-    // ON
-    // ================================
+    Serial.println(
+        "PROCESS COMMAND"
+    );
 
     Serial.print(
-        "TEMP: "
+        "BUTTON => "
     );
 
     Serial.println(
-        temp
+        buttonName
     );
 
-    switch(temp) {
+    Serial.print(
+        "IR NAME => "
+    );
 
-        case 24:
+    Serial.println(
+        irName
+    );
 
-            sendAC(
-                TEMP_24
-            );
+    Serial.print(
+        "IR CODE => "
+    );
 
-            break;
+    Serial.println(
+        irCode
+    );
 
-        case 25:
-
-            sendAC(
-                TEMP_25
-            );
-
-            break;
-
-        case 26:
-
-            sendAC(
-                TEMP_26
-            );
-
-            break;
-
-        case 27:
-
-            sendAC(
-                TEMP_27
-            );
-
-            break;
-
-        case 28:
-
-            sendAC(
-                TEMP_28
-            );
-
-            break;
-
-        default:
-
-            sendAC(
-                TEMP_24
-            );
-
-            break;
-    }
+    sendIR(
+        irName,
+        code
+    );
 }
 
 // ====================================
@@ -270,18 +351,6 @@ void callback(
         "MQTT MESSAGE RECEIVED"
     );
 
-    Serial.print(
-        "TOPIC: "
-    );
-
-    Serial.println(
-        topic
-    );
-
-    // ================================
-    // PAYLOAD
-    // ================================
-
     String json = "";
 
     for (
@@ -294,16 +363,8 @@ void callback(
             (char)payload[i];
     }
 
-    Serial.println(
-        json
-    );
-
-    // ================================
-    // JSON
-    // ================================
-
     DynamicJsonDocument doc(
-        1024
+        2048
     );
 
     DeserializationError error =
@@ -322,46 +383,30 @@ void callback(
         return;
     }
 
-    // ================================
-    // DATA
-    // ================================
+    String buttonName =
 
-    String status =
-        doc["status"];
+        doc["buttonName"]
+        .as<String>();
 
-    int temperature =
-        doc["temperature"];
+    String irCode =
 
-    Serial.print(
-        "STATUS: "
-    );
+        doc["irCode"]
+        .as<String>();
 
-    Serial.println(
-        status
-    );
+    String irName =
 
-    Serial.print(
-        "TEMP: "
-    );
-
-    Serial.println(
-        temperature
-    );
-
-    // ================================
-    // PROCESS
-    // ================================
+        doc["irName"]
+        .as<String>();
 
     processCommand(
-
-        status,
-
-        temperature
+        buttonName,
+        irCode,
+        irName
     );
 }
 
 // ====================================
-// MQTT CONNECT
+// MQTT RECONNECT
 // ====================================
 
 void reconnect() {
@@ -380,12 +425,10 @@ void reconnect() {
 
             "ESP32_" +
 
-            String(random(0xffff),
-            HEX);
-
-        // ============================
-        // CONNECT
-        // ============================
+            String(
+                random(0xffff),
+                HEX
+            );
 
         if (
 
@@ -403,10 +446,6 @@ void reconnect() {
                 "MQTT CONNECTED"
             );
 
-            // ========================
-            // TOPIC
-            // ========================
-
             String topic =
 
                 "room/" +
@@ -415,17 +454,13 @@ void reconnect() {
 
                 "/ac/command";
 
-            // ========================
-            // SUBSCRIBE
-            // ========================
-
             client.subscribe(
                 topic.c_str(),
                 1
             );
 
             Serial.println(
-                "SUBSCRIBED:"
+                "SUBSCRIBED =>"
             );
 
             Serial.println(
@@ -436,7 +471,7 @@ void reconnect() {
         else {
 
             Serial.print(
-                "MQTT FAILED: "
+                "MQTT FAILED => "
             );
 
             Serial.println(
@@ -456,32 +491,16 @@ void setup() {
 
     Serial.begin(115200);
 
-    // ================================
-    // IR
-    // ================================
-
     irsend.begin();
 
-    // ================================
-    // WIFI
-    // ================================
+    dht.begin();
 
     connectWifi();
 
-    // ================================
-    // TLS
-    // ================================
-
     espClient.setInsecure();
 
-    // ================================
-    // MQTT
-    // ================================
-
     client.setServer(
-
         mqtt_server,
-
         mqtt_port
     );
 
@@ -496,10 +515,6 @@ void setup() {
 
 void loop() {
 
-    // ================================
-    // WIFI RECONNECT
-    // ================================
-
     if (
 
         WiFi.status()
@@ -513,20 +528,12 @@ void loop() {
         connectWifi();
     }
 
-    // ================================
-    // MQTT RECONNECT
-    // ================================
-
     if (
         !client.connected()
     ) {
 
         reconnect();
     }
-
-    // ================================
-    // MQTT LOOP
-    // ================================
 
     client.loop();
 

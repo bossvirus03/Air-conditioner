@@ -14,3 +14,11 @@ https://chatgpt.com/share/6a132656-2d68-83ec-9a6a-412e171af1b1
 
 
 cloudflared.exe service install eyJhIjoiNTY1MGUzYThiNWM5NDQwMTllM2NlOTBkMzU5NzA5ZjQiLCJ0IjoiNmRjZmFkMmEtNmE0ZS00NWI3LThlMGEtOWJjY2IzZjBkNjU0IiwicyI6InVoOUExQW5udzJWdzVsOTRVOXJHU09ub1pVVzc0ZUJqMUtLTEhaM1JZZkE9In0=
+
+
+
+
+Arduino-IRremote — tác giả Armin Joachimsmeyer
+PubSubClient - Author: Nick O'Leary
+ArduinoJson - Author: Benoît Blanchon
+IRremoteESP8266 - Author: David Conran
